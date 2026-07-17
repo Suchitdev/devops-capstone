@@ -1,0 +1,41 @@
+---
+- name: Deploy DevOps Capstone Application
+  hosts: dev
+  become: yes
+
+  tasks:
+
+    - name: Update apt packages
+      apt:
+        update_cache: yes
+
+    - name: Install Docker
+      apt:
+        name: docker.io
+        state: present
+
+    - name: Start Docker Service
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Pull Docker Image
+      docker_image:
+        name: suchit10/devops-capstone
+        tag: v1
+        source: pull
+
+    - name: Remove old container
+      docker_container:
+        name: devops-capstone
+        state: absent
+
+    - name: Run Docker Container
+      docker_container:
+        name: devops-capstone
+        image: suchit10/devops-capstone:v1
+        state: started
+        restart_policy: always
+        published_ports:
+          - "80:5000"
