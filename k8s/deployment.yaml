@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+
+kind: Deployment
+
+metadata:
+  name: devops-capstone
+  namespace: devops
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: devops-capstone
+
+  template:
+    metadata:
+      labels:
+        app: devops-capstone
+
+    spec:
+      containers:
+      - name: devops-capstone
+
+        image: suchit10/devops-capstone:v10
+
+        imagePullPolicy: Always
+
+        ports:
+        - containerPort: 5000

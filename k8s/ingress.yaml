@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+
+kind: Ingress
+
+metadata:
+  name: devops-capstone-ingress
+
+spec:
+  rules:
+  - host: devops.local
+
+    http:
+      paths:
+      - path: /
+
+        pathType: Prefix
+
+        backend:
+          service:
+            name: devops-capstone-service
+
+            port:
+              number: 5000
