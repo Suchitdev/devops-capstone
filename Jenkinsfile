@@ -7,6 +7,8 @@ pipeline {
         IMAGE_NAME = "devops-capstone"
         IMAGE_TAG = "latest"
         CONTAINER_NAME = "devops-capstone"
+
+        KUBECONFIG = "/home/jenkins/.kube/config"
     }
 
     stages {
@@ -24,10 +26,22 @@ pipeline {
             }
         }
 
+        stage('Verify Kubernetes') {
+            steps {
+                sh '''
+                kubectl version --client
+                kubectl get nodes
+                '''
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 dir('app') {
-                    sh 'docker build -t ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG} .'
+                    sh '''
+                    docker build \
+                    -t ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG} .
+                    '''
                 }
             }
         }
@@ -57,11 +71,14 @@ pipeline {
 
         stage('Docker Login') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
-                )]) {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+
                     sh '''
                     echo "$DOCKER_PASS" | docker login \
                     -u "$DOCKER_USER" \
@@ -73,7 +90,41 @@ pipeline {
 
         stage('Push Docker Image') {
             steps {
-                sh 'docker push ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}'
+                sh '''
+                docker push ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}
+                '''
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+
+                dir('k8s') {
+
+                    sh '''
+                    kubectl apply -f namespace.yaml
+
+                    kubectl apply -f deployment.yaml
+
+                    kubectl apply -f service.yaml
+
+                    kubectl apply -f ingress.yaml
+                    '''
+                }
+
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+
+                sh '''
+                kubectl get deployments -n devops
+
+                kubectl get pods -n devops
+
+                kubectl get svc -n devops
+                '''
             }
         }
 
@@ -82,15 +133,21 @@ pipeline {
     post {
 
         always {
+
             sh 'docker logout || true'
+
         }
 
         success {
-            echo 'Pipeline completed successfully!'
+
+            echo 'CI/CD Pipeline Completed Successfully!'
+
         }
 
         failure {
-            echo 'Pipeline failed!'
+
+            echo 'Pipeline Failed!'
+
         }
 
     }
