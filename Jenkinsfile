@@ -34,9 +34,9 @@ pipeline {
             steps {
                 sh '''
                 docker run -d \
-                --name ${CONTAINER_NAME} \
-                -p 5000:5000 \
-                ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}
+                  --name ${CONTAINER_NAME} \
+                  -p 5000:5000 \
+                  ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}
                 '''
             }
         }
@@ -50,9 +50,39 @@ pipeline {
             }
         }
 
+        stage('Docker Login') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
+                }
+            }
+        }
+
+        stage('Push Docker Image') {
+            steps {
+                sh 'docker push ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}'
+            }
+        }
+
     }
 
     post {
+
+        always {
+            sh 'docker logout || true'
+        }
+
+        success {
+            echo 'Pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'Pipeline failed!'
+        }
 
     }
 
