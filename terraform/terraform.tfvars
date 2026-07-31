@@ -4,7 +4,7 @@ project_name = "devops-capstone"
 
 environment = "dev"
 
-instance_type = "t3.small"
+instance_type = "c7i-flex.large"
 
 vpc_cidr = "10.0.0.0/16"
 

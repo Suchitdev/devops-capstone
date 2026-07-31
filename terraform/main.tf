@@ -142,6 +142,21 @@ resource "aws_security_group" "devops_sg" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
+  ingress {
+    description = "Jenkins"
+    from_port   = 8080
+    to_port     = 8080
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "HTTPS"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 
   egress {
     from_port   = 0
@@ -151,7 +166,7 @@ resource "aws_security_group" "devops_sg" {
   }
 
   tags = {
-    Name = "${var.project_name}-sg"
+    Name        = "${var.project_name}-sg"
     Environment = var.environment
   }
 
@@ -162,17 +177,28 @@ resource "aws_security_group" "devops_sg" {
 
 resource "aws_instance" "devops_server" {
 
-  ami                         = "ami-01a00762f46d584a1"
+  ami = "ami-01a00762f46d584a1"
 
-  instance_type               = var.instance_type
+  instance_type = var.instance_type
 
-  subnet_id                   = aws_subnet.public.id
+  subnet_id = aws_subnet.public.id
 
-  vpc_security_group_ids      = [aws_security_group.devops_sg.id]
+  vpc_security_group_ids = [aws_security_group.devops_sg.id]
 
-  key_name                    =  "devops-key"
+  key_name = "devops-key"
+
+  iam_instance_profile = aws_iam_instance_profile.ec2_profile.name
 
   associate_public_ip_address = true
+
+  root_block_device {
+    volume_size = 30
+    volume_type = "gp3"
+  }
+
+  metadata_options {
+    http_tokens = "required"
+  }
 
   tags = {
 

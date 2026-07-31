@@ -3,12 +3,16 @@ pipeline {
     agent any
 
     environment {
-        DOCKERHUB_USERNAME = "suchit10"
-        IMAGE_NAME = "devops-capstone"
+
+        AWS_REGION = "ap-south-1"
+        AWS_ACCOUNT_ID = "657577038329"
+        ECR_REPOSITORY = "devops-capstone"
+
         IMAGE_TAG = "latest"
         CONTAINER_NAME = "devops-capstone"
 
         KUBECONFIG = "/home/jenkins/.kube/config"
+
     }
 
     stages {
@@ -21,8 +25,10 @@ pipeline {
 
         stage('Verify Docker') {
             steps {
-                sh 'docker --version'
-                sh 'docker info'
+                sh '''
+                docker --version
+                docker info
+                '''
             }
         }
 
@@ -37,71 +43,111 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
+
                 dir('app') {
+
                     sh '''
                     docker build \
-                    -t ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG} .
+                    -t ${ECR_REPOSITORY}:${IMAGE_TAG} .
                     '''
+
                 }
+
             }
         }
 
         stage('Run Test Container') {
+
             steps {
+
                 sh '''
+
                 docker stop ${CONTAINER_NAME} || true
                 docker rm ${CONTAINER_NAME} || true
 
                 docker run -d \
-                  --name ${CONTAINER_NAME} \
-                  -p 5000:5000 \
-                  ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}
+                --name ${CONTAINER_NAME} \
+                -p 5000:5000 \
+                ${ECR_REPOSITORY}:${IMAGE_TAG}
+
                 '''
+
             }
+
         }
 
         stage('Stop Test Container') {
+
             steps {
+
                 sh '''
+
                 docker stop ${CONTAINER_NAME} || true
                 docker rm ${CONTAINER_NAME} || true
+
                 '''
+
             }
+
         }
 
-        stage('Docker Login') {
-            steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_PASS'
-                    )
-                ]) {
+        stage('Login to Amazon ECR') {
 
-                    sh '''
-                    echo "$DOCKER_PASS" | docker login \
-                    -u "$DOCKER_USER" \
-                    --password-stdin
-                    '''
-                }
+            steps {
+
+                sh '''
+
+                aws ecr get-login-password \
+                --region ${AWS_REGION} | docker login \
+                --username AWS \
+                --password-stdin \
+                ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+
+                '''
+
             }
+
+        }
+
+        stage('Tag Docker Image') {
+
+            steps {
+
+                sh '''
+
+                docker tag \
+                ${ECR_REPOSITORY}:${IMAGE_TAG} \
+                ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${IMAGE_TAG}
+
+                '''
+
+            }
+
         }
 
         stage('Push Docker Image') {
+
             steps {
+
                 sh '''
-                docker push ${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${IMAGE_TAG}
+
+                docker push \
+                ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${IMAGE_TAG}
+
                 '''
+
             }
+
         }
 
-        stage('Deploy to Kubernetes') {
+        stage('Deploy to Amazon EKS') {
+
             steps {
 
                 dir('k8s') {
 
                     sh '''
+
                     kubectl apply -f namespace.yaml
 
                     kubectl apply -f deployment.yaml
@@ -109,23 +155,35 @@ pipeline {
                     kubectl apply -f service.yaml
 
                     kubectl apply -f ingress.yaml
+
                     '''
+
                 }
 
             }
+
         }
 
         stage('Verify Deployment') {
+
             steps {
 
                 sh '''
+
+                kubectl rollout status deployment/devops-capstone -n devops
+
                 kubectl get deployments -n devops
 
                 kubectl get pods -n devops
 
                 kubectl get svc -n devops
+
+                kubectl get ingress -n devops
+
                 '''
+
             }
+
         }
 
     }
@@ -140,13 +198,20 @@ pipeline {
 
         success {
 
-            echo 'CI/CD Pipeline Completed Successfully!'
+            echo '========================================='
+            echo 'Production CI/CD Pipeline Successful!'
+            echo 'Docker Image Built'
+            echo 'Image Pushed to Amazon ECR'
+            echo 'Application Deployed to Amazon EKS'
+            echo '========================================='
 
         }
 
         failure {
 
-            echo 'Pipeline Failed!'
+            echo '========================================='
+            echo 'Production CI/CD Pipeline Failed!'
+            echo '========================================='
 
         }
 
