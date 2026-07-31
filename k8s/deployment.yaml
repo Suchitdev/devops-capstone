@@ -21,7 +21,7 @@ spec:
       containers:
         - name: devops-capstone
 
-          image: 657577038329.dkr.ecr.ap-south-1.amazonaws.com/devops-capstone:latest
+          image: 657577038329.dkr.ecr.ap-south-1.amazonaws.com/devops-capstone:v10
 
           imagePullPolicy: Always
 
