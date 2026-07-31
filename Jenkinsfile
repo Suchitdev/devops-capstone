@@ -11,7 +11,8 @@ pipeline {
         IMAGE_TAG = "latest"
         CONTAINER_NAME = "devops-capstone"
 
-        KUBECONFIG = "/home/jenkins/.kube/config"
+        KUBECONFIG = "/var/jenkins_home/.kube/config"
+        AWS_PAGER = ""
 
     }
 
@@ -36,7 +37,7 @@ pipeline {
             steps {
                 sh '''
                 kubectl version --client
-                kubectl get nodes
+                kubectl --kubeconfig=$KUBECONFIG get nodes
                 '''
             }
         }
@@ -79,10 +80,10 @@ pipeline {
             steps {
                 sh '''
                 aws ecr get-login-password \
-                --region ${AWS_REGION} | docker login \
-                --username AWS \
-                --password-stdin \
-                ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+                  --region ${AWS_REGION} | docker login \
+                  --username AWS \
+                  --password-stdin \
+                  ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
                 '''
             }
         }
@@ -110,14 +111,14 @@ pipeline {
             steps {
                 dir('k8s') {
                     sh '''
-                    kubectl apply -f namespace.yaml
-                    kubectl apply -f deployment.yaml
-                    kubectl apply -f service.yaml
-                    kubectl apply -f ingress.yaml
+                    kubectl --kubeconfig=$KUBECONFIG apply -f namespace.yaml
+                    kubectl --kubeconfig=$KUBECONFIG apply -f deployment.yaml
+                    kubectl --kubeconfig=$KUBECONFIG apply -f service.yaml
+                    kubectl --kubeconfig=$KUBECONFIG apply -f ingress.yaml
 
-                    kubectl rollout restart deployment devops-capstone -n devops
+                    kubectl --kubeconfig=$KUBECONFIG rollout restart deployment/devops-capstone -n devops
 
-                    kubectl rollout status deployment/devops-capstone -n devops
+                    kubectl --kubeconfig=$KUBECONFIG rollout status deployment/devops-capstone -n devops
                     '''
                 }
             }
@@ -126,10 +127,10 @@ pipeline {
         stage('Verify Deployment') {
             steps {
                 sh '''
-                kubectl get deployments -n devops
-                kubectl get pods -n devops
-                kubectl get svc -n devops
-                kubectl get ingress -n devops
+                kubectl --kubeconfig=$KUBECONFIG get deployments -n devops
+                kubectl --kubeconfig=$KUBECONFIG get pods -n devops
+                kubectl --kubeconfig=$KUBECONFIG get svc -n devops
+                kubectl --kubeconfig=$KUBECONFIG get ingress -n devops
                 '''
             }
         }
