@@ -1,5 +1,4 @@
 apiVersion: apps/v1
-
 kind: Deployment
 
 metadata:
@@ -20,11 +19,11 @@ spec:
 
     spec:
       containers:
-      - name: devops-capstone
+        - name: devops-capstone
 
-        image: suchit10/devops-capstone:v10
+          image: 657577038329.dkr.ecr.ap-south-1.amazonaws.com/devops-capstone:latest
 
-        imagePullPolicy: Always
+          imagePullPolicy: Always
 
-        ports:
-        - containerPort: 5000
+          ports:
+            - containerPort: 5000
